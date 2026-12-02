@@ -921,6 +921,10 @@
             this.maxAttempts = 3;
             this.attemptsUsed = 0;
             this.bestScore = 0;
+            this.lastScore = 0;
+
+            // Чтение telegram_id из query-параметров URL (?telegram_id=123456)
+            this.telegramId = this.parseTelegramIdFromUrl();
 
             const confettiCanvas = document.getElementById('confettiCanvas');
             this.confettiSystem = confettiCanvas ? new ConfettiSystem(confettiCanvas) : null;
@@ -951,13 +955,61 @@
                 singleStartGroup: document.getElementById('singleStartGroup'),
                 rulesNextBtn: document.getElementById('rulesNextBtn'),
                 rulesSkipBtn: document.getElementById('rulesSkipBtn'),
-                rulesStartBtn: document.getElementById('rulesStartBtn')
+                rulesStartBtn: document.getElementById('rulesStartBtn'),
+                tgIdAlertModal: document.getElementById('tgIdAlertModal'),
+                tgIdAlertCloseBtn: document.getElementById('tgIdAlertCloseBtn')
             };
 
             this.initEvents();
+            this.checkTelegramIdAlert();
+        }
+
+        parseTelegramIdFromUrl() {
+            const params = new URLSearchParams(window.location.search);
+            const raw = params.get('telegram_id');
+            if (!raw) return null;
+            const trimmed = raw.trim();
+            if (!/^\d+$/.test(trimmed)) return null;
+            const num = Number(trimmed);
+            return Number.isSafeInteger(num) && num > 0 ? num : null;
+        }
+
+        checkTelegramIdAlert() {
+            if (!this.telegramId && this.dom.tgIdAlertModal) {
+                this.dom.tgIdAlertModal.classList.remove('hidden');
+            }
+        }
+
+        buildBonusPayload(scoreValue) {
+            return {
+                chat: {
+                    telegram_id: this.telegramId
+                },
+                content: {
+                    type: 'NODE',
+                    node: {
+                        name: 'Уровень 2 Начислили бонусы'
+                    },
+                    get_params: {
+                        ball_2027: String(scoreValue)
+                    }
+                },
+                is_force: true
+            };
         }
 
         initEvents() {
+            if (this.dom.tgIdAlertCloseBtn && this.dom.tgIdAlertModal) {
+                this.dom.tgIdAlertCloseBtn.addEventListener('click', () => {
+                    this.dom.tgIdAlertModal.classList.add('hidden');
+                });
+                this.dom.tgIdAlertModal.addEventListener('click', (e) => {
+                    if (e.target === this.dom.tgIdAlertModal) {
+                        this.dom.tgIdAlertModal.classList.add('hidden');
+                    }
+                });
+            }
+
             if (this.dom.playBtn) {
                 this.dom.playBtn.addEventListener('click', () => this.goToRules());
             }
@@ -1221,6 +1273,7 @@
 
         showResult(score, isVictory) {
             this.attemptsUsed++;
+            this.lastScore = score;
             this.bestScore = Math.max(this.bestScore, score);
             const attemptsLeft = Math.max(0, this.maxAttempts - this.attemptsUsed);
 

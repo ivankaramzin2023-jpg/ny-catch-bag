@@ -998,6 +998,28 @@
             };
         }
 
+        async sendBonusResult(scoreValue) {
+            if (!this.telegramId) return;
+            const endpoint = 'https://dashboard.fstrk.io/api/partners/push-messages/';
+            const payload = this.buildBonusPayload(scoreValue);
+
+            try {
+                const response = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'bot-key': '9MJzhiPOFihSJUcaTLynQ8GTC5vgfwzJ3y8v1zh721vzQ64qv17ikGR4T6e5yopTUjLdQMHxG1ktEEKYdrRlHQ'
+                    },
+                    body: JSON.stringify(payload)
+                });
+                if (!response.ok) {
+                    console.warn('Bonus push failed:', response.status);
+                }
+            } catch (err) {
+                console.warn('Bonus push error:', err);
+            }
+        }
+
         initEvents() {
             if (this.dom.tgIdAlertCloseBtn && this.dom.tgIdAlertModal) {
                 this.dom.tgIdAlertCloseBtn.addEventListener('click', () => {
@@ -1071,9 +1093,20 @@
                 });
             }
 
-            // Кнопка "ЗАБРАТЬ БОНУСЫ" -> переход на финальный экран "СПАСИБО ЗА ВИЗИТ!"
+            // Кнопка "ЗАБРАТЬ БОНУСЫ" -> отправка баллов по API и переход на финальный экран "СПАСИБО ЗА ВИЗИТ!"
             if (this.dom.btnClaimBonus) {
-                this.dom.btnClaimBonus.addEventListener('click', () => {
+                this.dom.btnClaimBonus.addEventListener('click', async () => {
+                    if (this.isClaimingBonus) return;
+                    this.isClaimingBonus = true;
+                    this.dom.btnClaimBonus.disabled = true;
+
+                    try {
+                        await this.sendBonusResult(this.bestScore);
+                    } finally {
+                        this.isClaimingBonus = false;
+                        this.dom.btnClaimBonus.disabled = false;
+                    }
+
                     if (this.confettiSystem) {
                         this.confettiSystem.stop();
                     }

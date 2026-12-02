@@ -1125,27 +1125,31 @@
             // Кнопка "ВЫЙТИ" на финальном экране
             if (this.dom.btnFinalExit) {
                 this.dom.btnFinalExit.addEventListener('click', () => {
-                    // 1. Попытка закрыть в Telegram WebApp
+                    // 1. Попытка закрыть в Telegram WebApp (без return, т.к. во внешнем/in-app браузере SDK тоже присутствует, но не закрывает вкладку)
                     if (window.Telegram && window.Telegram.WebApp && typeof window.Telegram.WebApp.close === 'function') {
-                        window.Telegram.WebApp.close();
-                        return;
+                        try {
+                            window.Telegram.WebApp.close();
+                        } catch (e) {}
                     }
 
                     // 2. Попытка закрыть окно / вкладку браузера
-                    window.close();
+                    try {
+                        window.open('', '_self');
+                        window.close();
+                    } catch (e) {}
 
-                    // 3. Красивый экран завершения, если браузер заблокировал прямой вызов window.close()
+                    // 3. Экран завершения, если браузер/WebView заблокировал программное закрытие
                     setTimeout(() => {
-                        const plateContent = document.querySelector('.final-plate-content');
+                        const plateContent = document.querySelector('.exit-card-content');
                         if (plateContent) {
                             plateContent.innerHTML = `
-                                <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;text-align:center;padding:10px;">
-                                    <h2 style="font-family:'Suisse Intl',Rubik,sans-serif;font-weight:700;color:#0b4d96;font-size:20px;margin-bottom:8px;">Игра завершена!</h2>
-                                    <p style="font-family:'Suisse Intl',Rubik,sans-serif;color:#335d8a;font-size:13.5px;line-height:1.4;margin:0;">Спасибо за участие в новогодней игре.<br>Вы можете безопасно закрыть эту страницу.</p>
+                                <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;height:100%;text-align:center;padding:10px;">
+                                    <h2 style="font-family:'Suisse Intl',Rubik,sans-serif;font-weight:800;color:#05449A;font-size:20px;margin-bottom:8px;">Игра завершена!</h2>
+                                    <p style="font-family:'Suisse Intl',Rubik,sans-serif;color:#05449A;font-size:14px;line-height:1.4;margin:0;">Спасибо за участие в новогодней игре.<br>Вы можете закрыть эту страницу.</p>
                                 </div>
                             `;
                         }
-                    }, 250);
+                    }, 300);
                 });
             }
 

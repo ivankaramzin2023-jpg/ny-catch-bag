@@ -922,6 +922,7 @@
             this.attemptsUsed = 0;
             this.bestScore = 0;
             this.lastScore = 0;
+            this.bonusSent = false;
 
             // Чтение telegram_id из query-параметров URL (?telegram_id=123456)
             this.telegramId = this.parseTelegramIdFromUrl();
@@ -960,8 +961,88 @@
                 tgIdAlertCloseBtn: document.getElementById('tgIdAlertCloseBtn')
             };
 
+            this.loadProgress();
             this.initEvents();
-            this.checkTelegramIdAlert();
+            if (!this.restoreInitialScreenFromProgress()) {
+                this.checkTelegramIdAlert();
+            }
+        }
+
+        getAttemptStorageKey() {
+            const params = new URLSearchParams(window.location.search);
+            const visitId = (params.get('visit_id') || params.get('session_id') || params.get('visit') || 'default').trim();
+            const userKey = this.telegramId ? `tg_${this.telegramId}` : 'anon';
+            return `ny_catch_bag_progress_v1_750_${userKey}_${visitId}`;
+        }
+
+        loadProgress() {
+            try {
+                const raw = localStorage.getItem(this.getAttemptStorageKey());
+                if (!raw) return;
+                const data = JSON.parse(raw);
+                if (!data || typeof data !== 'object') return;
+                if (typeof data.attemptsUsed === 'number' && data.attemptsUsed >= 0) {
+                    this.attemptsUsed = Math.min(this.maxAttempts, Math.floor(data.attemptsUsed));
+                }
+                if (typeof data.bestScore === 'number' && data.bestScore >= 0) {
+                    this.bestScore = Math.min(this.game.maxScore, Math.floor(data.bestScore));
+                }
+                if (typeof data.lastScore === 'number' && data.lastScore >= 0) {
+                    this.lastScore = Math.min(this.game.maxScore, Math.floor(data.lastScore));
+                }
+                if (data.bonusClaimed === true) {
+                    this.bonusSent = true;
+                }
+            } catch (e) {
+                console.warn('loadProgress error:', e);
+            }
+        }
+
+        saveProgress() {
+            const payload = {
+                attemptsUsed: this.attemptsUsed,
+                bestScore: this.bestScore,
+                lastScore: this.lastScore ?? this.bestScore,
+                bonusClaimed: Boolean(this.bonusSent),
+                updatedAt: Date.now()
+            };
+            try {
+                localStorage.setItem(this.getAttemptStorageKey(), JSON.stringify(payload));
+            } catch (e) {
+                console.warn('saveProgress localStorage error:', e);
+            }
+            try {
+                if (window.Telegram?.WebApp?.CloudStorage?.setItem) {
+                    window.Telegram.WebApp.CloudStorage.setItem(this.getAttemptStorageKey(), JSON.stringify(payload));
+                }
+            } catch (e) {}
+        }
+
+        showFinalScreen() {
+            if (this.confettiSystem) {
+                this.confettiSystem.stop();
+            }
+            if (this.dom.startScreen) this.dom.startScreen.classList.add('hidden');
+            if (this.dom.rulesScreen) this.dom.rulesScreen.classList.add('hidden');
+            if (this.dom.resultScreen) this.dom.resultScreen.classList.add('hidden');
+            if (this.dom.hud) this.dom.hud.classList.add('hidden');
+            if (this.dom.countdownOverlay) this.dom.countdownOverlay.classList.add('hidden');
+            if (this.dom.tgIdAlertModal) this.dom.tgIdAlertModal.classList.add('hidden');
+            if (this.game && this.game.canvas) this.game.canvas.classList.add('hidden');
+            if (this.dom.bgGame) this.dom.bgGame.classList.remove('active');
+            if (this.dom.bgFirTree) this.dom.bgFirTree.classList.remove('hidden');
+            if (this.dom.finalScreen) this.dom.finalScreen.classList.remove('hidden');
+        }
+
+        restoreInitialScreenFromProgress() {
+            if (this.bonusSent || this.attemptsUsed >= this.maxAttempts) {
+                if (!this.bonusSent && this.attemptsUsed >= this.maxAttempts) {
+                    this.sendBonusResult(this.bestScore);
+                }
+                this.showFinalScreen();
+                return true;
+            }
+            return false;
         }
 
         parseTelegramIdFromUrl() {
@@ -999,7 +1080,9 @@
         }
 
         async sendBonusResult(scoreValue) {
-            if (!this.telegramId) return;
+            if (!this.telegramId || this.bonusSent) return;
+            this.bonusSent = true;
+            this.saveProgress();
             const endpoint = 'https://dashboard.fstrk.io/api/partners/push-messages/';
             const payload = this.buildBonusPayload(scoreValue);
 
@@ -1082,7 +1165,10 @@
             // Кнопка "ПОПРОБОВАТЬ ЕЩЕ РАЗ" перезапускает игру
             if (this.dom.btnRetryGame) {
                 this.dom.btnRetryGame.addEventListener('click', () => {
-                    if (this.attemptsUsed >= this.maxAttempts) return;
+                    if (this.bonusSent || this.attemptsUsed >= this.maxAttempts) {
+                        this.showFinalScreen();
+                        return;
+                    }
                     if (this.confettiSystem) {
                         this.confettiSystem.stop();
                     }
@@ -1198,6 +1284,10 @@
         }
 
         goToRules() {
+            if (this.bonusSent || this.attemptsUsed >= this.maxAttempts) {
+                this.showFinalScreen();
+                return;
+            }
             this.dom.startScreen.classList.add('hidden');
             if (this.dom.bgFirTree) {
                 this.dom.bgFirTree.classList.remove('hidden');
@@ -1241,6 +1331,10 @@
         }
 
         startCountdown() {
+            if (this.bonusSent || this.attemptsUsed >= this.maxAttempts) {
+                this.showFinalScreen();
+                return;
+            }
             if (this.confettiSystem) {
                 this.confettiSystem.stop();
             }
@@ -1312,6 +1406,7 @@
             this.attemptsUsed++;
             this.lastScore = score;
             this.bestScore = Math.max(this.bestScore, score);
+            this.saveProgress();
             const attemptsLeft = Math.max(0, this.maxAttempts - this.attemptsUsed);
 
             // Полный сброс всех геймплейных стейтов (перчик x2, таймеры, предметы, всплывашки)

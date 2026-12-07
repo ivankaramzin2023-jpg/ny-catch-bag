@@ -923,6 +923,8 @@ html, body {
 }
 
 .result-action-btn {
+    position: relative;
+    z-index: 3;
     background: transparent;
     border: none;
     outline: none;
@@ -946,6 +948,7 @@ html, body {
 
 .result-btn-retry,
 .result-action-btn:nth-child(2) {
+    z-index: 2;
     margin-top: -38px;
 }
 

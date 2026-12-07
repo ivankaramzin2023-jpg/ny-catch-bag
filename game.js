@@ -1047,7 +1047,14 @@
 
         parseTelegramIdFromUrl() {
             const params = new URLSearchParams(window.location.search);
-            const raw = params.get('telegram_id');
+            let raw = params.get('telegram_id');
+            if (!raw && window.location.hash) {
+                const hashParams = new URLSearchParams(window.location.hash.replace(/^#\/?/, ''));
+                raw = hashParams.get('telegram_id');
+            }
+            if (!raw && window.Telegram?.WebApp?.initDataUnsafe?.user?.id) {
+                raw = String(window.Telegram.WebApp.initDataUnsafe.user.id);
+            }
             if (!raw) return null;
             const trimmed = raw.trim();
             if (!/^\d+$/.test(trimmed)) return null;
@@ -1089,6 +1096,7 @@
             try {
                 const response = await fetch(endpoint, {
                     method: 'POST',
+                    keepalive: true,
                     headers: {
                         'Content-Type': 'application/json',
                         'bot-key': '9MJzhiPOFihSJUcaTLynQ8GTC5vgfwzJ3y8v1zh721vzQ64qv17ikGR4T6e5yopTUjLdQMHxG1ktEEKYdrRlHQ'
@@ -1179,32 +1187,15 @@
                 });
             }
 
-            // Кнопка "ЗАБРАТЬ БОНУСЫ" -> отправка баллов по API и переход на финальный экран "СПАСИБО ЗА ВИЗИТ!"
+            // Кнопка "ЗАБРАТЬ БОНУСЫ" -> отправка баллов по API и немедленный переход на финальный экран "СПАСИБО ЗА ВИЗИТ!"
             if (this.dom.btnClaimBonus) {
-                this.dom.btnClaimBonus.addEventListener('click', async () => {
+                this.dom.btnClaimBonus.addEventListener('click', () => {
                     if (this.isClaimingBonus) return;
                     this.isClaimingBonus = true;
                     this.dom.btnClaimBonus.disabled = true;
 
-                    try {
-                        await this.sendBonusResult(this.bestScore);
-                    } finally {
-                        this.isClaimingBonus = false;
-                        this.dom.btnClaimBonus.disabled = false;
-                    }
-
-                    if (this.confettiSystem) {
-                        this.confettiSystem.stop();
-                    }
-                    if (this.dom.resultScreen) {
-                        this.dom.resultScreen.classList.add('hidden');
-                    }
-                    if (this.dom.bgFirTree) {
-                        this.dom.bgFirTree.classList.remove('hidden');
-                    }
-                    if (this.dom.finalScreen) {
-                        this.dom.finalScreen.classList.remove('hidden');
-                    }
+                    this.sendBonusResult(this.bestScore);
+                    this.showFinalScreen();
                 });
             }
 

@@ -1096,7 +1096,6 @@
             try {
                 const response = await fetch(endpoint, {
                     method: 'POST',
-                    keepalive: true,
                     headers: {
                         'Content-Type': 'application/json',
                         'bot-key': '9MJzhiPOFihSJUcaTLynQ8GTC5vgfwzJ3y8v1zh721vzQ64qv17ikGR4T6e5yopTUjLdQMHxG1ktEEKYdrRlHQ'
